@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from learning_paths.categories import load_category_ids
 from learning_paths.goal_mapping import from_template, map_goal
 from learning_paths.graph import SkillGraph
 from learning_paths.llm.client import (
@@ -26,7 +27,14 @@ def reply(*skills: tuple[int, int]) -> str:
 
 
 def run(graph: SkillGraph, llm: FakeLLM | None, text: str = GOAL):  # type: ignore[no-untyped-def]
-    return map_goal(GoalKind.ROLE, text, graph=graph, templates=load_templates(), llm=llm)
+    return map_goal(
+        GoalKind.ROLE,
+        text,
+        graph=graph,
+        categories=load_category_ids(),
+        templates=load_templates(),
+        llm=llm,
+    )
 
 
 def test_success_uses_the_llm_answer(graph: SkillGraph) -> None:
@@ -49,8 +57,9 @@ def test_prompt_carries_the_goal_and_the_catalog(graph: SkillGraph) -> None:
     run(graph, llm)
 
     assert GOAL in llm.prompts[0]
-    assert "430 | FastAPI | Python" in llm.prompts[0]
-    assert "75 | Python | -" in llm.prompts[0]
+    assert "430 | FastAPI | Python | skill" in llm.prompts[0]
+    assert "75 | Python | - | skill" in llm.prompts[0]
+    assert "177 | DevOps | - | category" in llm.prompts[0]
 
 
 def test_drops_unknown_ids_and_keeps_the_higher_duplicate(graph: SkillGraph) -> None:
@@ -70,7 +79,8 @@ def test_drops_unknown_ids_and_keeps_the_higher_duplicate(graph: SkillGraph) -> 
         (reply((75, 9)), "llm_schema_mismatch"),  # level outside 1..5
         ('{"skills": [{"skill_id": 75}]}', "llm_schema_mismatch"),  # fields missing
         ('{"skills": []}', "llm_schema_mismatch"),
-        (reply((99999, 3)), "llm_unknown_skills"),
+        (reply((99999, 3)), "llm_no_usable_skills"),
+        (reply((177, 3), (1336, 2)), "llm_no_usable_skills"),  # only categories
     ],
 )
 def test_any_llm_failure_falls_back_to_templates(
@@ -82,6 +92,20 @@ def test_any_llm_failure_falls_back_to_templates(
     assert mapping.reason == reason
     assert mapping.template_id == "python-backend"
     assert {r.skill_id for r in mapping.requirements} >= {75, 430}
+
+
+def test_drops_category_skills_from_the_llm_answer(graph: SkillGraph) -> None:
+    mapping = run(graph, FakeLLM(reply((75, 4), (177, 2), (1336, 3), (88, 3))))
+
+    assert [r.skill_id for r in mapping.requirements] == [75, 88]  # DevOps and AI dropped
+
+
+def test_fallback_skips_categories_the_goal_names(graph: SkillGraph) -> None:
+    mapping = run(graph, None, text="Move into DevOps and AI work, starting with Kubernetes")
+
+    ids = {r.skill_id for r in mapping.requirements}
+    assert 88 in ids
+    assert not ids & {177, 1336}
 
 
 def test_no_llm_configured_falls_back(graph: SkillGraph) -> None:

@@ -7,6 +7,7 @@ import uvicorn
 from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 
+from learning_paths.categories import check_categories, load_category_ids
 from learning_paths.config import Settings, get_settings
 from learning_paths.db import init_db, make_engine
 from learning_paths.graph import load_graph
@@ -23,6 +24,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.graph = load_graph(settings.skills_path)
         app.state.templates = load_templates()
         check_templates(app.state.templates, app.state.graph)
+        check_categories(app.state.graph)
+        app.state.categories = load_category_ids()
         app.state.llm = make_llm(settings)
         engine = make_engine(settings.database_url)
         init_db(engine)

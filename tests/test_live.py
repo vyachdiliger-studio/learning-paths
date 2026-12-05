@@ -4,6 +4,7 @@ import os
 
 import pytest
 
+from learning_paths.categories import load_category_ids
 from learning_paths.config import Settings
 from learning_paths.goal_mapping import map_goal
 from learning_paths.graph import SkillGraph
@@ -31,7 +32,10 @@ def test_real_llm_maps_the_goal_to_graph_skills(
     llm = make_llm(Settings(llm_provider="openrouter"))
     assert llm is not None
 
-    mapping = map_goal(kind, text, graph=graph, templates=load_templates(), llm=llm)
+    categories = load_category_ids()
+    mapping = map_goal(
+        kind, text, graph=graph, categories=categories, templates=load_templates(), llm=llm
+    )
 
     print(f"\n[{kind}] {text}\n  source={mapping.source} reason={mapping.reason}")
     for r in mapping.requirements:
@@ -40,3 +44,4 @@ def test_real_llm_maps_the_goal_to_graph_skills(
     assert mapping.source is Source.LLM, f"fell back: {mapping.reason}"
     assert mapping.requirements
     assert all(r.skill_id in graph for r in mapping.requirements)
+    assert not any(r.skill_id in categories for r in mapping.requirements)

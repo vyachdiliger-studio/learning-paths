@@ -85,9 +85,9 @@ The first command should list the commits for that decision. The second should s
 - **Area:** domain
 - **Context:** the path must put a parent skill before its children, but a gap often holds a child (FastAPI) whose parent (Python) the user lacks and the goal never listed. Some parents in the graph are categories, not things you learn on their own (DevOps, Project Management).
 - **Options considered:** order only the skills already in the gap; add every missing ancestor as a step; add missing ancestors except category nodes.
-- **Choice:** the third. The category ids (DevOps, Project Management, NoSQL, QA, Design, Mobile, MS 365, Data Analytics, AI) live in a data file, not in the ordering code. A parent missing for several gap skills becomes one step, and `prerequisite_for` names the first of those skills in path order.
+- **Choice:** the third. The category ids (DevOps, Project Management, NoSQL, QA, Design, Mobile, MS 365, Data Analytics, AI) live in a data file, not in the ordering code. A parent missing for several gap skills becomes one step, and `prerequisite_for` names the first of those skills in path order. The same list drops categories from the LLM's answer and from skills named in a goal, and the catalog sent to the model marks them, so it doesn't spend picks on them.
 - **Why:** "parent before child" becomes real (you don't learn FastAPI before Python) without padding the path with steps like "learn DevOps". Trade-off: which nodes count as categories is a judgement call, so it sits in data where it can change without touching code.
-- **Agent's role:** the agent proposed adding missing parents as prerequisite steps and pointed out that some parents are categories. I accepted, chose to exclude the categories, asked for the list to live in data, and decided how a shared prerequisite is attributed.
+- **Agent's role:** the agent proposed adding missing parents as prerequisite steps and pointed out that some parents are categories. I accepted, chose to exclude the categories, asked for the list to live in data, and decided how a shared prerequisite is attributed. When the first live run showed the LLM picking DevOps, the agent suggested filtering categories from its answer; I agreed and asked for the prompt to say categories aren't learnable too.
 - **Commits:**
 - **Looking back:**
 
@@ -100,7 +100,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the third. `OpenRouterClient` implements the same `LLMClient` protocol over httpx (moved from dev to runtime dependencies) and maps OpenRouter's errors to the same `LLMError` subclasses, so `map_goal` and the fallback don't change. `LP_LLM_PROVIDER` picks `openrouter` (default) or `anthropic`, each with its own default Haiku id: `anthropic/claude-haiku-5.5`, checked on OpenRouter's models list, and `claude-haiku-5-5`. Requests ask for `response_format: json_schema` with `strict`, plus `provider.require_parameters` so OpenRouter only routes to providers that honour the schema; `ask()` still validates the reply. An error reported inside a 200 response counts as a failure, and each call retries at most once, like the SDK.
 - **Why:** the protocol from D3 turned a provider switch into one new class instead of a rewrite. httpx avoids a new dependency for a single POST. Trade-off: two clients to maintain and test, and the retry and error mapping the Anthropic SDK gave for free is hand-written here.
 - **Agent's role:** I asked for OpenRouter over httpx, the provider setting, the same fake-server tests and a check of the exact model id instead of a guess. The agent looked the id up on OpenRouter's public models list, confirmed structured-output support there, and found in OpenRouter's docs that errors can arrive inside a 200 response and that `require_parameters` is needed for `response_format` to be enforced.
-- **Commits:**
+- **Commits:** `72505fb`, `00b9f63`
 - **Looking back:**
 
 ## Anything else

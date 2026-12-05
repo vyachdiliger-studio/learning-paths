@@ -4,5 +4,5 @@ Goal type: {kind}
 {goal}
 </goal>
 
-Skill catalog, one skill per line as "id | name | parent category":
+Skill catalog, one line per node as "id | name | parent | kind":
 {catalog}
