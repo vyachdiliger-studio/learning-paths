@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from learning_paths.config import Settings, get_settings
 from learning_paths.db import init_db, make_engine
 from learning_paths.graph import load_graph
+from learning_paths.llm.claude import ClaudeClient
 from learning_paths.templates import check_templates, load_templates
 
 
@@ -22,6 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.graph = load_graph(settings.skills_path)
         app.state.templates = load_templates()
         check_templates(app.state.templates, app.state.graph)
+        app.state.llm = ClaudeClient.from_settings(settings)
         engine = make_engine(settings.database_url)
         init_db(engine)
         app.state.session_factory = sessionmaker(engine, expire_on_commit=False)

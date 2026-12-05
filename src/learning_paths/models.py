@@ -122,6 +122,7 @@ class GoalRequirement(Base):
     required_level: Mapped[int]
     origin: Mapped[RequirementOrigin]
     excluded: Mapped[bool] = mapped_column(default=False)
+    rationale: Mapped[str | None] = mapped_column(String(300))  # why the goal needs it
 
     goal: Mapped[Goal] = relationship(back_populates="requirements")
 

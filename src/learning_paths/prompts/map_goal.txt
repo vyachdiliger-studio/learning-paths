@@ -1,0 +1,8 @@
+Goal type: {kind}
+
+<goal>
+{goal}
+</goal>
+
+Skill catalog, one skill per line as "id | name | parent category":
+{catalog}

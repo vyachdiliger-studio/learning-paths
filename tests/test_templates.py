@@ -1,6 +1,6 @@
 import pytest
 
-from learning_paths.graph import SkillGraph, load_graph
+from learning_paths.graph import SkillGraph
 from learning_paths.templates import (
     check_templates,
     load_templates,
@@ -8,13 +8,6 @@ from learning_paths.templates import (
     mentions,
     skills_named_in,
 )
-
-from .conftest import SKILLS_JSON
-
-
-@pytest.fixture
-def graph() -> SkillGraph:
-    return load_graph(SKILLS_JSON)
 
 
 def test_every_template_uses_skills_from_the_graph(graph: SkillGraph) -> None:
