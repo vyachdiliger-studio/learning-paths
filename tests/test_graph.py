@@ -1,10 +1,8 @@
-from pathlib import Path
-
 import pytest
 
 from learning_paths.graph import Skill, SkillGraph, SkillGraphError, load_graph
 
-SKILLS_JSON = Path(__file__).parents[1] / "skills.json"
+from .conftest import SKILLS_JSON
 
 
 def skill(skill_id: int, parent_id: int | None = None) -> Skill:

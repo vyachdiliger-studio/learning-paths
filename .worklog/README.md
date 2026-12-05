@@ -67,6 +67,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** `1f14504`, `55fda7e`
 - **Looking back:**
 
+### D3. Goal mapping: LLM first, validated by our own schema, built-in templates as the fallback
+
+- **When:** day 1
+- **Area:** agent feature
+- **Context:** a goal is free text ("a role, a project or a new stack") and has to become skill ids from the graph, each with a required level. An LLM failure must never become a 500, and the response has to say when the fallback answered.
+- **Options considered:** templates only (deterministic, but a goal like "build a RAG chatbot in Python" either matches the wrong template or none); LLM only (handles any wording, but no answer when the API is slow, down or unconfigured); LLM first, with its output checked by our Pydantic schema and against the graph, falling back to keyword-matched templates.
+- **Choice:** LLM first. `LLMClient` is a `Protocol` that returns the model's raw JSON text; our code validates it, so invalid JSON, a schema mismatch and unknown skill ids are each told apart and tested with a fake client. A reply with no skill ids from the graph counts as a failure, not an empty success. Each call has a timeout (`LP_LLM_TIMEOUT_S`) and at most one retry (the SDK's own, for timeouts and server errors). On any failure, or without `ANTHROPIC_API_KEY`, six built-in templates plus skill names found in the text answer instead, with `source: "fallback"` and a short reason such as `llm_timeout` or `llm_auth_error`. A goal created from an explicit template skips the LLM and is marked `source: "template"`. Model: `claude-haiku-5-5`, set by `LP_LLM_MODEL`.
+- **Why:** the LLM visibly improves free-text goals and explains each skill it picks, while the service still works fully offline and in tests. Validating in our code instead of trusting the SDK's parser keeps each failure mode visible and testable. Trade-off: fallback quality depends on keyword matching, so a vague goal falls back to a generic template or to nothing the user didn't name.
+- **Agent's role:** the rules (timeout, one retry, schema validation, `source: "fallback"` with a reason, prompts in text files) come from the project's CLAUDE.md. The agent proposed LLM-first with template fallback and treating "no valid skill ids" as a failure. It suggested `claude-opus-5-5`; I chose `claude-haiku-5-5` as the default instead. It also proposed a `force_fallback` query parameter for the demo; I dropped it, and the demo triggers real failures through config (a tiny timeout or an invalid key).
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
