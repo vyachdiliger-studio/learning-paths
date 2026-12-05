@@ -70,6 +70,27 @@ GET {{base}}/users/{{user}}/path/next
 GET {{base}}/users/{{user}}/path
 
 
+### 13. Agent feature: step check. The LLM asks a practical question about the next step (LangChain)
+# Point out: "source": "llm" and the check_id (1 on a fresh database).
+POST {{base}}/users/{{user}}/path/steps/612/check
+
+### 14. A weak answer: "not_yet", the feedback says what is missing, the step stays open
+POST {{base}}/users/{{user}}/path/steps/612/check/1/answer
+Content-Type: application/json
+
+{"answer": "I would use LangChain to connect the model to the documents."}
+
+### 15. A good answer: "pass", the step completes ("completed_via": "check") and the response says what is next
+# The question is generated, so it varies a little; this answer fits the usual RAG-pipeline question.
+POST {{base}}/users/{{user}}/path/steps/612/check/1/answer
+Content-Type: application/json
+
+{"answer": "I'd load the docs with a document loader, split them with RecursiveCharacterTextSplitter (about 1000 characters with some overlap), embed the chunks and store them in a vector store such as Chroma or FAISS, and expose it as a retriever with k around 4. Then I'd compose the chain with LCEL: the retriever fills the context of a ChatPromptTemplate that tells the model to answer only from that context, piped into the chat model and a StrOutputParser, returning the source documents too. I'd test it on a set of real questions and tune chunk size and k."}
+
+### 16. The path: LangChain is done through the check
+GET {{base}}/users/{{user}}/path
+
+
 ### --- Optional extras ---
 
 ### A. Prerequisites: add Next.js to the gap
@@ -86,3 +107,14 @@ PUT {{base}}/users/{{user}}/goal
 Content-Type: application/json
 
 {"kind": "project", "text": "Build a RAG chatbot over our internal docs and deploy it on AWS"}
+
+### C. LLM failure during a step check (still with LP_LLM_TIMEOUT_S=0.01)
+# The question falls back to a generic one: "source": "fallback", "reason": "llm_timeout".
+POST {{base}}/users/{{user}}/path/steps/1574/check
+
+### D. Answer it: no verdict is guessed; the message says to complete the step manually
+# Use the check_id from C (2 if you followed the story).
+POST {{base}}/users/{{user}}/path/steps/1574/check/2/answer
+Content-Type: application/json
+
+{"answer": "I built an internal Q&A bot with retrieval over our wiki."}

@@ -9,7 +9,8 @@ from learning_paths.config import Settings
 from learning_paths.goal_mapping import map_goal
 from learning_paths.graph import SkillGraph
 from learning_paths.llm.factory import make_llm
-from learning_paths.models import GoalKind, Source
+from learning_paths.models import CheckVerdict, GoalKind, Source
+from learning_paths.step_check import ask_question, grade_answer
 from learning_paths.templates import load_templates
 
 pytestmark = [
@@ -45,3 +46,41 @@ def test_real_llm_maps_the_goal_to_graph_skills(
     assert mapping.requirements
     assert all(r.skill_id in graph for r in mapping.requirements)
     assert not any(r.skill_id in categories for r in mapping.requirements)
+
+
+# The question for grading is fixed, so the good answer can really be good: the generated
+# question differs from run to run.
+GRADED_QUESTION = (
+    "How would you count errors per hour in a 10 GB log file with Python, "
+    "without loading the whole file into memory?"
+)
+GOOD_ANSWER = (
+    "Open the file and iterate over it line by line: the file object is a lazy iterator, so only "
+    "one line is in memory at a time. For each line containing ERROR, parse the timestamp with "
+    "datetime.strptime (or slice the fixed-width prefix, which is faster), truncate it to the hour "
+    "with replace(minute=0, second=0, microsecond=0), and increment a collections.Counter keyed "
+    "by that hour. Open with an explicit encoding and errors='replace' so one bad byte doesn't "
+    "stop the run. If it's too slow, split the file into byte ranges and count them in a "
+    "multiprocessing pool, then sum the Counters."
+)
+WEAK_ANSWER = "I would use Python to read the file and count the errors, maybe with pandas."
+
+
+def test_real_llm_asks_and_grades_a_python_step() -> None:
+    llm = make_llm(Settings(llm_provider="openrouter"))
+    assert llm is not None
+
+    question = ask_question("Python", None, 3, llm)
+    print(f"\n[question, Python level 3] source={question.source} reason={question.reason}")
+    print(f"  {question.text}")
+    assert question.source is Source.LLM, f"fell back: {question.reason}"
+
+    print(f"\n[graded against] {GRADED_QUESTION}")
+    verdicts = {}
+    for label, answer in [("weak", WEAK_ANSWER), ("good", GOOD_ANSWER)]:
+        grade = grade_answer("Python", 3, GRADED_QUESTION, answer, llm)
+        print(f"  {label}: verdict={grade.verdict} source={grade.source} reason={grade.reason}")
+        print(f"        {grade.feedback}")
+        assert grade.source is Source.LLM, f"fell back: {grade.reason}"
+        verdicts[label] = grade.verdict
+    assert verdicts == {"weak": CheckVerdict.NOT_YET, "good": CheckVerdict.PASS}
