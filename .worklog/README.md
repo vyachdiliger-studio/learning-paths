@@ -64,9 +64,11 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the graph is a frozen `SkillGraph`, loaded once from `skills.json` and validated as a forest (unique ids, known parents, no cycles). SQLite through SQLAlchemy 2.0 holds users, user skills, one goal per user, goal requirements with an `excluded` flag, and path steps unique per (user, skill). Completing a step raises the profile level to the step's target. Steps record how they were completed (`manual`, `check`, `fallback`), and a `step_checks` table keeps room for a later LLM step check.
 - **Why:** one source of truth for the graph and nothing to sync. Keying steps by skill turns "keep completed steps" into a merge instead of a history problem. An `excluded` requirement stops re-mapping from bringing back a skill the user removed. Trade-off: skill ids are checked in code, not by database foreign keys.
 - **Agent's role:** the agent proposed the tables, and that completing a step raises the profile level; I accepted it. I asked to plan now for an LLM step check I'll build later; the agent added `completed_via` and `step_checks` for it.
-- **Commits:** `1f14504`
+- **Commits:** `1f14504`, `55fda7e`
 - **Looking back:**
 
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
+
+- **Timestamps lose their timezone in SQLite.** All timestamps are written in UTC, but SQLite stores no offset, so they read back as naive datetimes. A custom column type would fix it; skipped as not worth it for this scope.
