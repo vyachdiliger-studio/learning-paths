@@ -58,12 +58,11 @@ def save_goal(user: User, kind: GoalKind, text: str, mapping: GoalMapping) -> No
     if user.goal is None:
         user.goal = Goal(kind=kind, text=text, source=mapping.source)
     goal = user.goal
-    goal.kind, goal.text, goal.source, goal.source_reason = (
-        kind,
-        text,
-        mapping.source,
-        mapping.reason,
-    )
+    goal.kind = kind
+    goal.text = text
+    goal.source = mapping.source
+    goal.source_reason = mapping.reason
+    goal.template_id = mapping.template_id
 
     rows: dict[int, GoalRequirement] = {}
     for requirement in mapping.requirements:
@@ -119,13 +118,13 @@ def complete_step(
     graph: SkillGraph,
     categories: frozenset[int],
     via: CompletedVia = CompletedVia.MANUAL,
-) -> PathStep:
+) -> tuple[PathStep, PathDiff]:
     """Mark a step done and raise the profile to the step's level. Completing twice is a no-op."""
     step = next((s for s in user.steps if s.skill_id == skill_id), None)
     if step is None:
         raise StepNotFoundError(skill_id)
     if step.status is StepStatus.DONE:
-        return step
+        return step, PathDiff()
 
     step.status, step.completed_at, step.completed_via = StepStatus.DONE, utcnow(), via
     skill = next((s for s in user.skills if s.skill_id == skill_id), None)
@@ -133,5 +132,4 @@ def complete_step(
         user.skills.append(UserSkill(skill_id=skill_id, level=step.target_level, years=0.0))
     else:
         skill.level = max(skill.level, step.target_level)
-    sync_path(session, user, graph, categories)
-    return step
+    return step, sync_path(session, user, graph, categories)

@@ -102,6 +102,7 @@ class Goal(Base):
     text: Mapped[str] = mapped_column(Text)
     source: Mapped[Source]
     source_reason: Mapped[str | None] = mapped_column(String(200))
+    template_id: Mapped[str | None] = mapped_column(String(50))
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
     user: Mapped[User] = relationship(back_populates="goal")

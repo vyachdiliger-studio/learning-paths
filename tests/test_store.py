@@ -68,12 +68,13 @@ def test_completing_a_step_raises_the_profile_and_keeps_the_step(
     save_goal(user, GoalKind.ROLE, "backend", mapping((FASTAPI, 3), (DOCKER, 3)))
     sync_path(session, user, graph, CATEGORIES)
 
-    step = complete_step(session, user, DOCKER, graph, CATEGORIES)
+    step, diff = complete_step(session, user, DOCKER, graph, CATEGORIES)
 
     assert (step.status, step.completed_via) == (StepStatus.DONE, CompletedVia.MANUAL)
     assert profile_levels(user)[DOCKER] == 3
     assert path_of(user)[0] == (DOCKER, StepStatus.DONE)  # completed steps lead the path
-    assert complete_step(session, user, DOCKER, graph, CATEGORIES) is step  # idempotent
+    assert diff == PathDiff(kept_done=(DOCKER,))
+    assert complete_step(session, user, DOCKER, graph, CATEGORIES) == (step, PathDiff())
 
 
 def test_completing_a_prerequisite_adds_the_skill_to_the_profile(
