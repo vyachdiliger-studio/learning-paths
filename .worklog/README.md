@@ -35,10 +35,10 @@ The first command should list the commits for that decision. The second should s
 
 | | |
 |---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
+| Stack you built in | Python 3.12, FastAPI, SQLAlchemy 2.0 + SQLite, managed with uv |
+| Interface (API, CLI, UI, other) | REST API (FastAPI, OpenAPI docs at `/docs`) |
+| Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5 |
+| LLM used in the agent feature | Claude Haiku 5.5 (`claude-haiku-5-5`), configurable via `LP_LLM_MODEL` |
 | Extensions built, if any | |
 
 ## Decisions
@@ -59,21 +59,17 @@ Copy the block below once per decision.
 
 ---
 
-### Example
-
-*Delete this example before you submit.*
-
-### D1. Use one shared formatter config instead of editor defaults
+### D1. Pure domain functions, thin FastAPI routers, one uv-managed `src/` package
 
 - **When:** day 1
-- **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
+- **Area:** architecture, tooling
+- **Context:** my home stack is C#/.NET and the code is judged on how idiomatic its Python is. The habitual shape would be service classes, interfaces and a DI container.
+- **Options considered:** layered service/repository classes wired through a DI container; a `src/` package where gap, path and graph logic are module-level pure functions over dataclasses, FastAPI `Depends` does the wiring, and `typing.Protocol` appears only at the LLM boundary.
+- **Choice:** the second. `src/learning_paths` managed by uv, ruff for lint and format, mypy `--strict` on `src/`, pytest. Routers do I/O only and call pure functions.
+- **Why:** the domain logic is testable without a database or HTTP, and it reads as Python rather than translated C#. Trade-off: there is no single object owning a use case, so routers carry a little orchestration.
+- **Agent's role:** the agent proposed this layout in its plan. The project's CLAUDE.md already asks for modules and functions first, `Protocol` over ABCs, `Depends` over a container and no `Service`/`Manager` suffixes; the agent followed it, and I didn't need to steer it. It also noticed uv wasn't installed, which I fixed before the first commit.
+- **Commits:**
+- **Looking back:**
 
 ## Anything else
 
