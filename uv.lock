@@ -373,6 +373,7 @@ source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "pydantic-settings" },
     { name = "sqlalchemy" },
     { name = "uvicorn" },
@@ -380,7 +381,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "ruff" },
@@ -390,6 +390,7 @@ dev = [
 requires-dist = [
     { name = "anthropic", specifier = ">=2.17.0" },
     { name = "fastapi", specifier = ">=0.165.1" },
+    { name = "httpx", specifier = ">=0.29.0" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "sqlalchemy", specifier = ">=2.1.10" },
     { name = "uvicorn", specifier = ">=0.55.0" },
@@ -397,7 +398,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx", specifier = ">=0.29.0" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },

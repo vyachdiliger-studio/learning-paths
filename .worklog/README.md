@@ -91,6 +91,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D5. Two LLM providers behind one Protocol: OpenRouter by default, Anthropic direct as an option
+
+- **When:** day 1
+- **Area:** agent feature, architecture
+- **Context:** the live LLM has to run on the OpenRouter account I have, which serves Claude Haiku through an OpenAI-compatible API. The Anthropic SDK client from D3 was already written and tested.
+- **Options considered:** replace `ClaudeClient` with an OpenRouter client; use the `openai` SDK pointed at OpenRouter (a new dependency); call OpenRouter with httpx and keep `ClaudeClient`, picking one by setting.
+- **Choice:** the third. `OpenRouterClient` implements the same `LLMClient` protocol over httpx (moved from dev to runtime dependencies) and maps OpenRouter's errors to the same `LLMError` subclasses, so `map_goal` and the fallback don't change. `LP_LLM_PROVIDER` picks `openrouter` (default) or `anthropic`, each with its own default Haiku id: `anthropic/claude-haiku-5.5`, checked on OpenRouter's models list, and `claude-haiku-5-5`. Requests ask for `response_format: json_schema` with `strict`, plus `provider.require_parameters` so OpenRouter only routes to providers that honour the schema; `ask()` still validates the reply. An error reported inside a 200 response counts as a failure, and each call retries at most once, like the SDK.
+- **Why:** the protocol from D3 turned a provider switch into one new class instead of a rewrite. httpx avoids a new dependency for a single POST. Trade-off: two clients to maintain and test, and the retry and error mapping the Anthropic SDK gave for free is hand-written here.
+- **Agent's role:** I asked for OpenRouter over httpx, the provider setting, the same fake-server tests and a check of the exact model id instead of a guess. The agent looked the id up on OpenRouter's public models list, confirmed structured-output support there, and found in OpenRouter's docs that errors can arrive inside a 200 response and that `require_parameters` is needed for `response_format` to be enforced.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

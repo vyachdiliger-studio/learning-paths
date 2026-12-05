@@ -15,6 +15,8 @@ from learning_paths.llm.client import (
     LLMUnreachableError,
 )
 
+DEFAULT_MODEL = "claude-haiku-5-5"
+
 
 @dataclass(frozen=True, slots=True)
 class ClaudeClient:
@@ -32,7 +34,7 @@ class ClaudeClient:
             timeout=settings.llm_timeout_s,
             max_retries=1,  # the SDK retries timeouts, connection errors, 429 and 5xx once
         )
-        return cls(client=client, model=settings.llm_model)
+        return cls(client=client, model=settings.llm_model or DEFAULT_MODEL)
 
     def complete_json(self, *, system: str, prompt: str, schema: type[BaseModel]) -> str:
         try:

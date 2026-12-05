@@ -9,7 +9,8 @@ not C# translated into Python.
 - Python 3.12, managed with `uv` (`uv add`, `uv run`). No requirements.txt.
 - FastAPI + Pydantic v2 for the API and all data shapes.
 - SQLite via SQLAlchemy 2.0 (typed `Mapped[...]` models). One file DB, created on startup.
-- LLM: Anthropic SDK behind our own `LLMClient` protocol, so tests use a fake.
+- LLM: Claude Haiku through OpenRouter (plain httpx, the default) or the Anthropic SDK,
+  chosen by `LP_LLM_PROVIDER`; both behind our own `LLMClient` protocol, so tests use a fake.
 - Tests: pytest (+ `httpx` TestClient). Lint/format: ruff. Types: mypy --strict on `src/`.
 
 ## Python idioms to follow
@@ -42,7 +43,7 @@ not C# translated into Python.
 
 ## Secrets
 
-- The API key comes only from the `ANTHROPIC_API_KEY` environment variable.
+- API keys come only from the `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY` environment variables.
 - Never write keys, tokens, `.env` contents, personal paths or emails into code, logs, tests or commits.
 - `.env` is in `.gitignore`.
 

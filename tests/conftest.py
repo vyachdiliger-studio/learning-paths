@@ -1,5 +1,8 @@
+import json
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -12,6 +15,15 @@ from learning_paths.graph import SkillGraph, load_graph
 from learning_paths.llm.client import LLMError
 
 SKILLS_JSON = Path(__file__).parents[1] / "skills.json"
+API_KEY_VARIABLES = ("OPENROUTER_API_KEY", "ANTHROPIC_API_KEY")
+
+
+@pytest.fixture(autouse=True)
+def no_real_api_keys(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> None:
+    """Keys from the developer's shell must never reach a test, except the live smoke tests."""
+    if request.node.get_closest_marker("live") is None:
+        for name in API_KEY_VARIABLES:
+            monkeypatch.delenv(name, raising=False)
 
 
 @dataclass
@@ -28,10 +40,69 @@ class FakeLLM:
         return self.reply
 
 
+@dataclass
+class Reply:
+    status: int
+    body: object  # sent as JSON, or as-is when it is a str
+
+
+@dataclass
+class Received:
+    path: str
+    headers: dict[str, str]
+    body: dict[str, object]
+
+
+@dataclass
+class FakeAPI:
+    """A local HTTP server standing in for an LLM provider: queued replies, recorded requests."""
+
+    url: str
+    replies: list[Reply] = field(default_factory=list)
+    received: list[Received] = field(default_factory=list)
+
+
 @pytest.fixture
-def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
-    # Never let a key from the developer's shell reach the tests.
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+def fake_api() -> Iterator[FakeAPI]:
+    api = FakeAPI(url="")
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            raw = self.rfile.read(int(self.headers["Content-Length"]))
+            api.received.append(Received(self.path, dict(self.headers), json.loads(raw)))
+            reply = api.replies.pop(0)
+            payload = (
+                reply.body if isinstance(reply.body, str) else json.dumps(reply.body)
+            ).encode()
+            self.send_response(reply.status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    api.url = f"http://127.0.0.1:{server.server_port}"
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
+    yield api
+    server.shutdown()
+
+
+@pytest.fixture
+def silent_server_url() -> Iterator[str]:
+    """Accepts connections and never replies: every request to it times out."""
+    import socket
+
+    with socket.socket() as silent:
+        silent.bind(("127.0.0.1", 0))
+        silent.listen()
+        yield f"http://127.0.0.1:{silent.getsockname()[1]}"
+
+
+@pytest.fixture
+def settings() -> Settings:
     return Settings(skills_path=SKILLS_JSON, database_url="sqlite://")
 
 
