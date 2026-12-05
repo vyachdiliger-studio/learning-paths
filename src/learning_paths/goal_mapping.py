@@ -95,7 +95,7 @@ def fallback_mapping(
     requirements = list(from_template(template).requirements) if template else []
     covered = {r.skill_id for r in requirements} | categories
     requirements += [
-        Requirement(skill_id, NAMED_SKILL_LEVEL, RequirementOrigin.USER, "named in your goal")
+        Requirement(skill_id, NAMED_SKILL_LEVEL, RequirementOrigin.GOAL_TEXT, "named in your goal")
         for skill_id in skills_named_in(text, graph)
         if skill_id not in covered
     ]

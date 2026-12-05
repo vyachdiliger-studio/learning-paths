@@ -103,6 +103,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** `72505fb`, `00b9f63`
 - **Looking back:**
 
+### D6. Progress: re-plan on every change, merge into stored steps, report the diff
+
+- **When:** day 1
+- **Area:** domain, data
+- **Context:** the path has to change when the goal, the profile or the gap changes, without losing completed steps, and the user should see what changed.
+- **Options considered:** throw the steps away and rebuild them on every change (simple, but loses progress); patch the stored path by hand for each kind of change (one code path per change, easy to get wrong); always re-plan from the current gap with the same pure functions and merge the plan into the stored steps by skill.
+- **Choice:** the third. `reconcile_steps` is a pure function: completed steps are kept at the head of the path, the new plan follows, and it returns `{added, removed, kept_done, reordered}`. A completed skill that shows up in the plan again (the goal asks for more, or the profile level went down) is reopened and counts as added. A step counts as reordered only when its place among the other kept steps changes, so a new step in front doesn't make everything "reordered". `sync_path` applies the result to the rows and runs after every change; completing a step raises the profile level and syncs too. Requirements got a `rank`, because gap order is importance order and SQLite doesn't keep row order. A goal change keeps the user's gap edits: an excluded skill stays excluded if re-mapped, and a skill the user added stays.
+- **Why:** one way to change the path, whatever caused the change, and it reuses the tested gap and ordering functions. Keying steps by skill (D2) is what makes the merge simple. Trade-off: every change re-plans the whole path, which is fine for a path of tens of steps.
+- **Agent's role:** I asked for manual completion, "what's next", completed steps kept on recompute, and the four diff fields. The agent chose where completed steps go, the reopen rule, what counts as reordered, the `rank` column, and that gap edits survive a goal change. It also split skills the fallback finds in the goal text into their own origin (`goal_text`), so `user` means only explicit gap edits.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

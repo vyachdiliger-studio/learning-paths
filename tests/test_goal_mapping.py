@@ -119,7 +119,7 @@ def test_fallback_adds_skills_the_goal_names(graph: SkillGraph) -> None:
     mapping = run(graph, None, text="Python backend developer who also knows Redis")
 
     redis = next(r for r in mapping.requirements if r.skill_id == 19)
-    assert redis.origin is RequirementOrigin.USER
+    assert redis.origin is RequirementOrigin.GOAL_TEXT
     assert redis.rationale == "named in your goal"
     # A skill already in the template keeps the template's level.
     python = next(r for r in mapping.requirements if r.skill_id == 75)

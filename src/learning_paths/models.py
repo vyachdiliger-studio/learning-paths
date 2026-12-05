@@ -40,7 +40,8 @@ class Source(enum.StrEnum):
 class RequirementOrigin(enum.StrEnum):
     TEMPLATE = "template"
     LLM = "llm"
-    USER = "user"
+    GOAL_TEXT = "goal_text"  # the fallback found the skill named in the goal
+    USER = "user"  # added by the user through gap editing
 
 
 class StepStatus(enum.StrEnum):
@@ -105,7 +106,7 @@ class Goal(Base):
 
     user: Mapped[User] = relationship(back_populates="goal")
     requirements: Mapped[list[GoalRequirement]] = relationship(
-        back_populates="goal", cascade="all, delete-orphan"
+        back_populates="goal", cascade="all, delete-orphan", order_by="GoalRequirement.rank"
     )
 
 
@@ -119,6 +120,7 @@ class GoalRequirement(Base):
         ForeignKey("goals.id", ondelete="CASCADE"), primary_key=True
     )
     skill_id: Mapped[int] = mapped_column(primary_key=True)
+    rank: Mapped[int] = mapped_column(default=0)  # 0 is the most important
     required_level: Mapped[int]
     origin: Mapped[RequirementOrigin]
     excluded: Mapped[bool] = mapped_column(default=False)
