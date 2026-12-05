@@ -1,0 +1,42 @@
+"""Smoke test against the real LLM. Excluded by default; run with `uv run pytest -m live -s`."""
+
+import os
+
+import pytest
+
+from learning_paths.config import Settings
+from learning_paths.goal_mapping import map_goal
+from learning_paths.graph import SkillGraph
+from learning_paths.llm.factory import make_llm
+from learning_paths.models import GoalKind, Source
+from learning_paths.templates import load_templates
+
+pytestmark = [
+    pytest.mark.live,
+    pytest.mark.skipif(
+        not os.environ.get("OPENROUTER_API_KEY"), reason="OPENROUTER_API_KEY not set"
+    ),
+]
+
+GOALS = [
+    (GoalKind.ROLE, "Become a Python backend developer building REST APIs with FastAPI"),
+    (GoalKind.PROJECT, "Build a RAG chatbot over our internal docs and deploy it on AWS"),
+]
+
+
+@pytest.mark.parametrize(("kind", "text"), GOALS)
+def test_real_llm_maps_the_goal_to_graph_skills(
+    graph: SkillGraph, kind: GoalKind, text: str
+) -> None:
+    llm = make_llm(Settings(llm_provider="openrouter"))
+    assert llm is not None
+
+    mapping = map_goal(kind, text, graph=graph, templates=load_templates(), llm=llm)
+
+    print(f"\n[{kind}] {text}\n  source={mapping.source} reason={mapping.reason}")
+    for r in mapping.requirements:
+        name = graph[r.skill_id].name
+        print(f"  {r.skill_id:>5}  {name:<20} level {r.required_level}  {r.rationale}")
+    assert mapping.source is Source.LLM, f"fell back: {mapping.reason}"
+    assert mapping.requirements
+    assert all(r.skill_id in graph for r in mapping.requirements)
