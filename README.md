@@ -2,7 +2,7 @@
 
 Entry for the Proxify "Go beyond your stack" hackathon.
 
-**Stack:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 on SQLite, Anthropic SDK. Managed with [uv](https://docs.astral.sh/uv/).
+**Stack:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 on SQLite, httpx; Claude Haiku through OpenRouter (or the Anthropic SDK directly). Managed with [uv](https://docs.astral.sh/uv/).
 
 ## Run locally
 

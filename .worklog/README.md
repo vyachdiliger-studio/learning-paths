@@ -38,7 +38,7 @@ The first command should list the commits for that decision. The second should s
 | Stack you built in | Python 3.12, FastAPI, SQLAlchemy 2.0 + SQLite, managed with uv |
 | Interface (API, CLI, UI, other) | REST API (FastAPI, OpenAPI docs at `/docs`) |
 | Coding agent(s) and model(s) | Claude Code, Claude Opus 5.5 |
-| LLM used in the agent feature | Claude Haiku 5.5 (`claude-haiku-5-5`), configurable via `LP_LLM_MODEL` |
+| LLM used in the agent feature | Claude Haiku 5.5 through OpenRouter (`anthropic/claude-haiku-5.5`), or `claude-haiku-5-5` via the Anthropic API; set by `LP_LLM_PROVIDER` and `LP_LLM_MODEL` |
 | Extensions built, if any | |
 
 ## Decisions
@@ -88,7 +88,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the third. The category ids (DevOps, Project Management, NoSQL, QA, Design, Mobile, MS 365, Data Analytics, AI) live in a data file, not in the ordering code. A parent missing for several gap skills becomes one step, and `prerequisite_for` names the first of those skills in path order. The same list drops categories from the LLM's answer and from skills named in a goal, and the catalog sent to the model marks them, so it doesn't spend picks on them.
 - **Why:** "parent before child" becomes real (you don't learn FastAPI before Python) without padding the path with steps like "learn DevOps". Trade-off: which nodes count as categories is a judgement call, so it sits in data where it can change without touching code.
 - **Agent's role:** the agent proposed adding missing parents as prerequisite steps and pointed out that some parents are categories. I accepted, chose to exclude the categories, asked for the list to live in data, and decided how a shared prerequisite is attributed. When the first live run showed the LLM picking DevOps, the agent suggested filtering categories from its answer; I agreed and asked for the prompt to say categories aren't learnable too.
-- **Commits:** `2ec141b`
+- **Commits:** `2ec141b`, `f0877b5`
 - **Looking back:**
 
 ### D5. Two LLM providers behind one Protocol: OpenRouter by default, Anthropic direct as an option
