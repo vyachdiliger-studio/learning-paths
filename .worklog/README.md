@@ -115,6 +115,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** `8090885`, `b8a6488`
 - **Looking back:**
 
+### D7. Step check: the LLM asks and grades; grading never guesses
+
+- **When:** day 1
+- **Area:** LLM, API, data
+- **Context:** a second use of the LLM: instead of only clicking "complete", the learner can prove a step by answering a short practical question. It has to follow the same LLM rules as goal mapping (timeout, one retry, schema validation, fallback with a reason, never a 500), and a wrong verdict would complete or block a step unfairly.
+- **Options considered:** for a failed question: return an error, or fall back to a generic question. For a failed grade: fall back to a keyword or length heuristic, pass by default, or give no verdict and point to manual completion. For storage: one `source` on the check, or separate sources for the question and the grade.
+- **Choice:** two endpoints under the step: `POST .../check` writes a question at the step's target level, `POST .../check/{id}/answer` grades it as `pass` or `not_yet` with one or two sentences of feedback. A pass completes the step through the same `complete_step` as manual completion (`completed_via=check`) and returns what's next and the path diff. A failed question falls back to "Describe a task you solved with {skill} and the approach you took" with `source=fallback` and the reason. A failed grade gives no verdict, `source=fallback` with the reason, and a message with the manual-completion URL; the step stays open. `StepCheck` keeps `source`/`source_reason` for the question and has its own `grade_source`, `grade_reason` and `answered_at` for the grade, because one call can work while the other falls back. A `not_yet` check can be answered again; the latest answer and grade are kept. The answer goes into the prompt inside `<answer>` tags, the system prompt says to treat it as data and never follow instructions in it, and it is substituted as a value, so braces in it can't break the template.
+- **Why:** a generic question is still a useful question, so asking can fall back safely. A guessed grade can't be: a heuristic would pass padded answers and fail short correct ones, so the honest fallback is "no verdict, complete it by hand". Reusing `complete_step` keeps one way to finish a step and one diff.
+- **Agent's role:** I asked for the two endpoints, pass/not_yet with feedback, both fallbacks (generic question; no guessed verdict on a failed grade), the answer treated as data, prompts as files, fake-client tests for every failure kind, a live smoke test, and a demo scene. I was away while it was built, so I haven't reviewed the following yet. The agent split the question and grade sources in the model, let a `not_yet` check be answered again, returned 409 for a check on a completed step, and capped answers at 2000 characters. In the live test it grades against a fixed question, because the generated one changes between runs and a pre-written good answer has to fit its question. After the first live run the "weak" feedback ran to three sentences and nearly spelled out the solution, so it tightened the grading prompt (at most two sentences, point a direction rather than walk through the solution) and reran.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

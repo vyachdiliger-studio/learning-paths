@@ -154,18 +154,26 @@ class PathStep(Base):
 
 
 class StepCheck(Base):
-    """One question asked about a step and, once answered, its grade."""
+    """One question asked about a step and, once answered, its grade.
+
+    `source` says who wrote the question and `grade_source` who graded the latest answer; they
+    differ when one LLM call worked and the other fell back.
+    """
 
     __tablename__ = "step_checks"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     step_id: Mapped[int] = mapped_column(ForeignKey("path_steps.id", ondelete="CASCADE"))
     question: Mapped[str] = mapped_column(Text)
-    answer: Mapped[str | None] = mapped_column(Text)
-    verdict: Mapped[CheckVerdict | None]
-    feedback: Mapped[str | None] = mapped_column(String(300))
     source: Mapped[Source]
     source_reason: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    answer: Mapped[str | None] = mapped_column(Text)
+    verdict: Mapped[CheckVerdict | None]  # None until graded, and when grading fell back
+    feedback: Mapped[str | None] = mapped_column(String(600))
+    grade_source: Mapped[Source | None]
+    grade_reason: Mapped[str | None] = mapped_column(String(200))
+    answered_at: Mapped[datetime | None]
 
     step: Mapped[PathStep] = relationship(back_populates="checks")

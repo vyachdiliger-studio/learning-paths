@@ -1,0 +1,10 @@
+Skill: {skill}
+Target level: {level}
+
+<question>
+{question}
+</question>
+
+<answer>
+{answer}
+</answer>

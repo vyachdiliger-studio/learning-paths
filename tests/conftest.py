@@ -28,16 +28,23 @@ def no_real_api_keys(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureReq
 
 @dataclass
 class FakeLLM:
-    """Replies with fixed text, or raises a fixed error, and records every prompt."""
+    """Replies with fixed text, or raises a fixed error, and records every prompt.
+
+    Replies in `queue` are used first, one per call; after that, `reply` answers every call.
+    """
 
     reply: str | LLMError
+    queue: list[str | LLMError] = field(default_factory=list)
     prompts: list[str] = field(default_factory=list)
+    systems: list[str] = field(default_factory=list)
 
     def complete_json(self, *, system: str, prompt: str, schema: type[BaseModel]) -> str:
         self.prompts.append(prompt)
-        if isinstance(self.reply, LLMError):
-            raise self.reply
-        return self.reply
+        self.systems.append(system)
+        reply = self.queue.pop(0) if self.queue else self.reply
+        if isinstance(reply, LLMError):
+            raise reply
+        return reply
 
 
 @dataclass
