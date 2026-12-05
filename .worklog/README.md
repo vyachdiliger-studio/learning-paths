@@ -52,7 +52,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the second. `src/learning_paths` managed by uv, ruff for lint and format, mypy `--strict` on `src/`, pytest. Routers do I/O only and call pure functions.
 - **Why:** the domain logic is testable without a database or HTTP, and it reads as Python rather than translated C#. Trade-off: there is no single object owning a use case, so routers carry a little orchestration.
 - **Agent's role:** the agent proposed this layout in its plan. The project's CLAUDE.md already asks for modules and functions first, `Protocol` over ABCs, `Depends` over a container and no `Service`/`Manager` suffixes; the agent followed it, and I didn't need to steer it. It also noticed uv wasn't installed, which I fixed before the first commit.
-- **Commits:** `d939815`
+- **Commits:** `d939815`, `b8a6488`
 - **Looking back:**
 
 ### D2. Skill graph in memory, user state in SQLite, path steps keyed by skill
@@ -76,7 +76,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** LLM first. `LLMClient` is a `Protocol` that returns the model's raw JSON text; our code validates it, so invalid JSON, a schema mismatch and unknown skill ids are each told apart and tested with a fake client. A reply with no skill ids from the graph counts as a failure, not an empty success. Each call has a timeout (`LP_LLM_TIMEOUT_S`) and at most one retry (the SDK's own, for timeouts and server errors). On any failure, or without `ANTHROPIC_API_KEY`, six built-in templates plus skill names found in the text answer instead, with `source: "fallback"` and a short reason such as `llm_timeout` or `llm_auth_error`. A goal created from an explicit template skips the LLM and is marked `source: "template"`. Model: `claude-haiku-5-5`, set by `LP_LLM_MODEL`. For a reproducible demo I wanted temperature 0, but Claude Haiku 5.5 doesn't accept it: OpenRouter finds no endpoint when it's combined with `require_parameters` (checked live), and the Anthropic API rejects it. Instead the prompt tells the model to pick only skills the goal directly needs, no alternatives to a framework it already picked, and no data-science libraries for a non-data goal. Once a goal is saved, gap and path never call the LLM again.
 - **Why:** the LLM visibly improves free-text goals and explains each skill it picks, while the service still works fully offline and in tests. Validating in our code instead of trusting the SDK's parser keeps each failure mode visible and testable. Trade-off: fallback quality depends on keyword matching, so a vague goal falls back to a generic template or to nothing the user didn't name.
 - **Agent's role:** the rules (timeout, one retry, schema validation, `source: "fallback"` with a reason, prompts in text files) come from the project's CLAUDE.md. The agent proposed LLM-first with template fallback and treating "no valid skill ids" as a failure. It suggested `claude-opus-5-5`; I chose `claude-haiku-5-5` as the default instead. It also proposed a `force_fallback` query parameter for the demo; I dropped it, and the demo triggers real failures through config (a tiny timeout or an invalid key).
-- **Commits:** `50db97a`, `a9ec61d`
+- **Commits:** `50db97a`, `a9ec61d`, `4a6c05b`
 - **Looking back:**
 
 ### D4. Missing parent skills become prerequisite steps, except pure categories
@@ -112,7 +112,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the third. `reconcile_steps` is a pure function: completed steps are kept at the head of the path, the new plan follows, and it returns `{added, removed, kept_done, reordered}`. A completed skill that shows up in the plan again (the goal asks for more, or the profile level went down) is reopened and counts as added. A step counts as reordered only when its place among the other kept steps changes, so a new step in front doesn't make everything "reordered". `sync_path` applies the result to the rows and runs after every change; completing a step raises the profile level and syncs too. Requirements got a `rank`, because gap order is importance order and SQLite doesn't keep row order. A goal change keeps the user's gap edits: an excluded skill stays excluded if re-mapped, and a skill the user added stays.
 - **Why:** one way to change the path, whatever caused the change, and it reuses the tested gap and ordering functions. Keying steps by skill (D2) is what makes the merge simple. Trade-off: every change re-plans the whole path, which is fine for a path of tens of steps.
 - **Agent's role:** I asked for manual completion, "what's next", completed steps kept on recompute, and the four diff fields. The agent chose where completed steps go, the reopen rule, what counts as reordered, the `rank` column, and that gap edits survive a goal change. It also split skills the fallback finds in the goal text into their own origin (`goal_text`), so `user` means only explicit gap edits.
-- **Commits:** `8090885`
+- **Commits:** `8090885`, `b8a6488`
 - **Looking back:**
 
 ## Anything else

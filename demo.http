@@ -1,0 +1,88 @@
+### Learning Paths: the demo story, top to bottom.
+#
+# Works with the VS Code "REST Client" extension and the JetBrains HTTP client.
+# Before recording:
+#   1. Delete learning_paths.db so the new user gets id 1.
+#   2. Set OPENROUTER_API_KEY in the shell, then: uv run learning-paths
+# The LLM may pick slightly different skills between runs; the ids below match the usual mapping.
+
+@base = http://127.0.0.1:8000
+@user = 1
+
+### 1. Skill profile: create a user
+POST {{base}}/users
+Content-Type: application/json
+
+{"name": "Ada"}
+
+### 2. Skill profile: add skills with level (1-5) and years of experience
+PUT {{base}}/users/{{user}}/skills/75
+Content-Type: application/json
+
+{"level": 3, "years": 4}
+
+### Docker
+PUT {{base}}/users/{{user}}/skills/13
+Content-Type: application/json
+
+{"level": 2, "years": 1}
+
+### Git
+PUT {{base}}/users/{{user}}/skills/233
+Content-Type: application/json
+
+{"level": 3, "years": 5}
+
+### 3. Agent feature: set a free-text goal; the LLM maps it to graph skills
+# Point out: "source": "llm", and the "rationale" the model gives for each skill.
+PUT {{base}}/users/{{user}}/goal
+Content-Type: application/json
+
+{"kind": "project", "text": "Build a RAG chatbot over our internal docs and deploy it on AWS"}
+
+### 4. Gap analysis: what the goal needs that the profile lacks or holds below level
+# Python shows as "below_level" (3 of 4); the rest as "missing".
+GET {{base}}/users/{{user}}/gap
+
+### 5. Learning path: parents before children, most important first
+GET {{base}}/users/{{user}}/path
+
+### 6. Gap editing: remove "OpenAI API" from the goal
+# The response holds the new gap and the path diff: "removed": [OpenAI API].
+DELETE {{base}}/users/{{user}}/gap/skills/558
+
+### 7. The path after the edit
+GET {{base}}/users/{{user}}/path
+
+### 8. Progress: what comes next?
+GET {{base}}/users/{{user}}/path/next
+
+### 9. Complete the first step (RAG); the response says what is next
+POST {{base}}/users/{{user}}/path/steps/1319/complete
+
+### 10. Complete the next one (Python); the profile level rises to the step's target
+POST {{base}}/users/{{user}}/path/steps/75/complete
+
+### 11. What comes next now?
+GET {{base}}/users/{{user}}/path/next
+
+### 12. The path: completed steps lead, "done" and "total" show progress
+GET {{base}}/users/{{user}}/path
+
+
+### --- Optional extras ---
+
+### A. Prerequisites: add Next.js to the gap
+# JavaScript and Node.js join the path as level-2 prerequisites, before Next.js.
+POST {{base}}/users/{{user}}/gap/skills
+Content-Type: application/json
+
+{"skill_id": 113, "required_level": 3}
+
+### B. LLM failure: restart the server with LP_LLM_TIMEOUT_S=0.01, then set the goal again
+# Still a 200: "source": "fallback", "reason": "llm_timeout", answered from a template.
+# The diff keeps the completed steps ("kept_done") and your Next.js stays in the goal.
+PUT {{base}}/users/{{user}}/goal
+Content-Type: application/json
+
+{"kind": "project", "text": "Build a RAG chatbot over our internal docs and deploy it on AWS"}

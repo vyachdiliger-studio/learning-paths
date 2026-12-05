@@ -11,6 +11,20 @@ uv sync
 uv run learning-paths          # serves on http://127.0.0.1:8000, API docs at /docs
 ```
 
+## API
+
+| Capability | Endpoints |
+|---|---|
+| Skill profile | `POST /users`, `GET /users/{id}`, `PUT` / `DELETE /users/{id}/skills/{skill_id}`, `GET /skills` |
+| Goal (agent feature) | `PUT /users/{id}/goal`, `GET /users/{id}/goal`, `GET /templates` |
+| Gap analysis | `GET /users/{id}/gap`, `POST /users/{id}/gap/skills`, `DELETE /users/{id}/gap/skills/{skill_id}` |
+| Learning path | `GET /users/{id}/path` |
+| Progress | `POST /users/{id}/path/steps/{skill_id}/complete`, `GET /users/{id}/path/next` |
+
+Every change to skills, goal or gap recomputes the path, keeps completed steps, and returns the
+diff (`added`, `removed`, `kept_done`, `reordered`). [`demo.http`](demo.http) walks through the whole
+story in order.
+
 ## Configuration
 
 | Variable | Default | Purpose |
