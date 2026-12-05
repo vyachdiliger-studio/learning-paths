@@ -76,7 +76,19 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** LLM first. `LLMClient` is a `Protocol` that returns the model's raw JSON text; our code validates it, so invalid JSON, a schema mismatch and unknown skill ids are each told apart and tested with a fake client. A reply with no skill ids from the graph counts as a failure, not an empty success. Each call has a timeout (`LP_LLM_TIMEOUT_S`) and at most one retry (the SDK's own, for timeouts and server errors). On any failure, or without `ANTHROPIC_API_KEY`, six built-in templates plus skill names found in the text answer instead, with `source: "fallback"` and a short reason such as `llm_timeout` or `llm_auth_error`. A goal created from an explicit template skips the LLM and is marked `source: "template"`. Model: `claude-haiku-5-5`, set by `LP_LLM_MODEL`.
 - **Why:** the LLM visibly improves free-text goals and explains each skill it picks, while the service still works fully offline and in tests. Validating in our code instead of trusting the SDK's parser keeps each failure mode visible and testable. Trade-off: fallback quality depends on keyword matching, so a vague goal falls back to a generic template or to nothing the user didn't name.
 - **Agent's role:** the rules (timeout, one retry, schema validation, `source: "fallback"` with a reason, prompts in text files) come from the project's CLAUDE.md. The agent proposed LLM-first with template fallback and treating "no valid skill ids" as a failure. It suggested `claude-opus-5-5`; I chose `claude-haiku-5-5` as the default instead. It also proposed a `force_fallback` query parameter for the demo; I dropped it, and the demo triggers real failures through config (a tiny timeout or an invalid key).
-- **Commits:** `50db97a`
+- **Commits:** `50db97a`, `a9ec61d`
+- **Looking back:**
+
+### D4. Missing parent skills become prerequisite steps, except pure categories
+
+- **When:** day 1
+- **Area:** domain
+- **Context:** the path must put a parent skill before its children, but a gap often holds a child (FastAPI) whose parent (Python) the user lacks and the goal never listed. Some parents in the graph are categories, not things you learn on their own (DevOps, Project Management).
+- **Options considered:** order only the skills already in the gap; add every missing ancestor as a step; add missing ancestors except category nodes.
+- **Choice:** the third. The category ids (DevOps, Project Management, NoSQL, QA, Design, Mobile, MS 365, Data Analytics, AI) live in a data file, not in the ordering code. A parent missing for several gap skills becomes one step, and `prerequisite_for` names the first of those skills in path order.
+- **Why:** "parent before child" becomes real (you don't learn FastAPI before Python) without padding the path with steps like "learn DevOps". Trade-off: which nodes count as categories is a judgement call, so it sits in data where it can change without touching code.
+- **Agent's role:** the agent proposed adding missing parents as prerequisite steps and pointed out that some parents are categories. I accepted, chose to exclude the categories, asked for the list to live in data, and decided how a shared prerequisite is attributed.
+- **Commits:**
 - **Looking back:**
 
 ## Anything else
