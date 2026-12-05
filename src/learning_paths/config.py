@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="LP_")
 
     skills_path: Path = Path("skills.json")
+    database_url: str = "sqlite:///learning_paths.db"
 
 
 @cache

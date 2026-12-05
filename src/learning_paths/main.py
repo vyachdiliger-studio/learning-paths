@@ -1,11 +1,31 @@
 """Application factory and entry point."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 import uvicorn
 from fastapi import FastAPI
+from sqlalchemy.orm import sessionmaker
+
+from learning_paths.config import Settings, get_settings
+from learning_paths.db import init_db, make_engine
+from learning_paths.graph import load_graph
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="Learning Paths", version="0.1.0")
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.settings = settings
+        app.state.graph = load_graph(settings.skills_path)
+        engine = make_engine(settings.database_url)
+        init_db(engine)
+        app.state.session_factory = sessionmaker(engine, expire_on_commit=False)
+        yield
+        engine.dispose()
+
+    app = FastAPI(title="Learning Paths", version="0.1.0", lifespan=lifespan)
 
     @app.get("/health")
     def health() -> dict[str, str]:
