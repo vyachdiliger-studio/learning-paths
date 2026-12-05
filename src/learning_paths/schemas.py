@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 from learning_paths.gap import GapKind
 from learning_paths.models import (
+    CheckVerdict,
     CompletedVia,
     GoalKind,
     RequirementOrigin,
@@ -141,3 +142,30 @@ class CompletionOut(BaseModel):
     completed: StepOut
     next: StepOut | None
     path_diff: PathDiffOut
+
+
+class CheckOut(BaseModel):
+    check_id: int
+    skill: SkillRef
+    target_level: int
+    question: str
+    source: Source
+    reason: str | None = Field(
+        description="Why the generic question was used, when source is fallback."
+    )
+
+
+class AnswerIn(BaseModel):
+    answer: str = Field(min_length=1, max_length=2000)
+
+
+class CheckResultOut(BaseModel):
+    check_id: int
+    verdict: CheckVerdict | None = Field(description="null when the answer could not be graded.")
+    feedback: str | None
+    source: Source
+    reason: str | None = Field(description="Why grading fell back, when source is fallback.")
+    message: str
+    completed: StepOut | None = None
+    next: StepOut | None = None
+    path_diff: PathDiffOut | None = None

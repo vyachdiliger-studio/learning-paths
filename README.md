@@ -20,6 +20,7 @@ uv run learning-paths          # serves on http://127.0.0.1:8000, API docs at /d
 | Gap analysis | `GET /users/{id}/gap`, `POST /users/{id}/gap/skills`, `DELETE /users/{id}/gap/skills/{skill_id}` |
 | Learning path | `GET /users/{id}/path` |
 | Progress | `POST /users/{id}/path/steps/{skill_id}/complete`, `GET /users/{id}/path/next` |
+| Step check (agent feature) | `POST /users/{id}/path/steps/{skill_id}/check`, `POST /users/{id}/path/steps/{skill_id}/check/{check_id}/answer` |
 
 Every change to skills, goal or gap recomputes the path, keeps completed steps, and returns the
 diff (`added`, `removed`, `kept_done`, `reordered`). [`demo.http`](demo.http) walks through the whole

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from learning_paths.api.deps import get_llm
 from learning_paths.config import Settings
-from learning_paths.llm.client import LLMError, LLMTimeoutError
+from learning_paths.llm.client import LLMAPIError, LLMError, LLMTimeoutError
 from learning_paths.main import create_app
 
 from .conftest import FakeLLM
@@ -218,3 +218,123 @@ def test_completing_twice_changes_nothing(client: TestClient, user_id: int) -> N
 
     assert again["completed"] == first["completed"]
     assert all(not v for v in again["path_diff"].values())
+
+
+def question(text: str = "How would you stream a large file through a RAG pipeline?") -> str:
+    return json.dumps({"question": text})
+
+
+def grade(verdict: str, feedback: str = "Names the retriever but not the chunking.") -> str:
+    return json.dumps({"verdict": verdict, "feedback": feedback})
+
+
+def start_check(client: TestClient, user_id: int, skill_id: int = RAG) -> dict[str, Any]:
+    return ok(client.post(f"/users/{user_id}/path/steps/{skill_id}/check"), 201)
+
+
+def answer(
+    client: TestClient, user_id: int, check_id: int, text: str = "an answer", skill_id: int = RAG
+) -> dict[str, Any]:
+    url = f"/users/{user_id}/path/steps/{skill_id}/check/{check_id}/answer"
+    return ok(client.post(url, json={"answer": text}))
+
+
+def test_a_check_asks_then_a_weak_answer_keeps_the_step_open(
+    client: TestClient, user_id: int, llm: FakeLLM
+) -> None:
+    ok(client.put(f"/users/{user_id}/goal", json=RAG_GOAL))
+    llm.queue += [question(), grade("not_yet")]
+
+    check = start_check(client, user_id)
+    assert (check["source"], check["reason"], check["target_level"]) == ("llm", None, 4)
+    assert "Skill: RAG" in llm.prompts[-1]
+
+    result = answer(client, user_id, check["check_id"], "I would use AI.")
+    assert (result["verdict"], result["source"]) == ("not_yet", "llm")
+    assert result["feedback"] == "Names the retriever but not the chunking."
+    assert result["completed"] is None
+    assert "<answer>\nI would use AI.\n</answer>" in llm.prompts[-1]
+    assert ok(client.get(f"/users/{user_id}/path/next"))["skill"]["id"] == RAG
+
+
+def test_a_good_answer_completes_the_step_like_manual_completion(
+    client: TestClient, user_id: int, llm: FakeLLM
+) -> None:
+    ok(client.put(f"/users/{user_id}/goal", json=RAG_GOAL))
+    llm.queue += [question(), grade("not_yet"), grade("pass", "Covers chunking and retrieval.")]
+    check = start_check(client, user_id)
+    answer(client, user_id, check["check_id"], "weak")
+
+    result = answer(client, user_id, check["check_id"], "a good one")
+
+    assert (result["verdict"], result["feedback"]) == ("pass", "Covers chunking and retrieval.")
+    assert result["completed"]["status"] == "done"
+    assert result["completed"]["completed_via"] == "check"
+    assert result["next"]["skill"]["id"] == PYTHON
+    assert ids(result["path_diff"]["kept_done"]) == [RAG]
+    profile = {s["skill"]["id"]: s["level"] for s in ok(client.get(f"/users/{user_id}"))["skills"]}
+    assert profile[RAG] == 4
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        (LLMTimeoutError(), "llm_timeout"),
+        (LLMAPIError("status 500"), "llm_api_error"),
+        ("not json", "llm_invalid_json"),
+        (json.dumps({"question": "?"}), "llm_schema_mismatch"),
+    ],
+)
+def test_a_failed_question_falls_back_to_the_generic_one(
+    client: TestClient, user_id: int, llm: FakeLLM, reply: str | LLMError, reason: str
+) -> None:
+    ok(client.put(f"/users/{user_id}/goal", json=RAG_GOAL))
+    llm.queue.append(reply)
+
+    check = start_check(client, user_id)
+
+    assert check["question"] == "Describe a task you solved with RAG and the approach you took."
+    assert (check["source"], check["reason"]) == ("fallback", reason)
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        (LLMTimeoutError(), "llm_timeout"),
+        (LLMAPIError("status 500"), "llm_api_error"),
+        ("not json", "llm_invalid_json"),
+        (grade("maybe"), "llm_schema_mismatch"),
+    ],
+)
+def test_a_failed_grade_gives_no_verdict_and_points_to_manual_completion(
+    client: TestClient, user_id: int, llm: FakeLLM, reply: str | LLMError, reason: str
+) -> None:
+    ok(client.put(f"/users/{user_id}/goal", json=RAG_GOAL))
+    llm.queue += [question(), reply]
+    check = start_check(client, user_id)
+
+    result = answer(client, user_id, check["check_id"])
+
+    assert (result["verdict"], result["feedback"]) == (None, None)
+    assert (result["source"], result["reason"]) == ("fallback", reason)
+    assert f"/users/{user_id}/path/steps/{RAG}/complete" in result["message"]
+    assert result["completed"] is None
+    assert ok(client.get(f"/users/{user_id}/path/next"))["skill"]["id"] == RAG
+    manual = ok(client.post(f"/users/{user_id}/path/steps/{RAG}/complete"))
+    assert manual["completed"]["completed_via"] == "manual"
+
+
+def test_check_errors(client: TestClient, user_id: int, llm: FakeLLM) -> None:
+    base = f"/users/{user_id}/path/steps"
+    assert client.post(f"{base}/{RAG}/check").status_code == 404  # no goal, no path yet
+    ok(client.put(f"/users/{user_id}/goal", json=RAG_GOAL))
+    llm.queue += [question(), question()]
+    check = start_check(client, user_id)
+    other = start_check(client, user_id, PYTHON)
+
+    wrong_step = client.post(f"{base}/{RAG}/check/{other['check_id']}/answer", json={"answer": "x"})
+    empty = client.post(f"{base}/{RAG}/check/{check['check_id']}/answer", json={"answer": ""})
+    ok(client.post(f"{base}/{RAG}/complete"))
+    after_done = client.post(f"{base}/{RAG}/check")
+
+    assert (wrong_step.status_code, empty.status_code, after_done.status_code) == (404, 422, 409)

@@ -7,7 +7,7 @@ import uvicorn
 from fastapi import FastAPI
 from sqlalchemy.orm import sessionmaker
 
-from learning_paths.api import catalog, gap, goals, path, users
+from learning_paths.api import catalog, checks, gap, goals, path, users
 from learning_paths.categories import check_categories, load_category_ids
 from learning_paths.config import Settings, get_settings
 from learning_paths.db import init_db, make_engine
@@ -35,7 +35,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine.dispose()
 
     app = FastAPI(title="Learning Paths", version="0.1.0", lifespan=lifespan)
-    for router in (catalog.router, users.router, goals.router, gap.router, path.router):
+    routers = (catalog.router, users.router, goals.router, gap.router, path.router, checks.router)
+    for router in routers:
         app.include_router(router)
 
     @app.get("/health")
