@@ -131,4 +131,5 @@ The first command should list the commits for that decision. The second should s
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
 
+- **Goal mapping can still pick a skill it says isn't needed.** In one live run the FastAPI goal got Django at level 2, with the rationale "Django knowledge is unnecessary since FastAPI is already picked." The model broke its own prompt rule; Haiku 5.5 doesn't take a temperature, so runs vary. The prompt now says to leave such skills out entirely. There is no code guard on purpose: filtering on the rationale's wording would be brittle. The user can remove a stray skill from the gap.
 - **Timestamps lose their timezone in SQLite.** All timestamps are written in UTC, but SQLite stores no offset, so they read back as naive datetimes. A custom column type would fix it; skipped as not worth it for this scope. The API puts the UTC offset back when it builds responses, so clients always get `...Z`.
