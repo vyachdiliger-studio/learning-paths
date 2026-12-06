@@ -72,10 +72,10 @@ The cases marked "—" are covered by tests with a fake client.
 ## Demo, tests, live tests
 
 - **Demo:** [`demo.http`](demo.http) walks the whole story in order: profile → RAG goal → gap → path →
-  gap edit and path diff → completing steps → step check with a weak, then a good answer. Run it with
-  the VS Code REST Client extension or the JetBrains HTTP client against a running server, starting
-  from a fresh database. It expects an API key: the skill ids follow the LLM's usual mapping. Its
-  optional extras show prerequisites and the fallbacks.
+  gap edit (adding Next.js brings in its prerequisites) → what's next → step check with a weak answer,
+  then a real one. Run it with the VS Code REST Client extension against a running server with an API
+  key. Ids flow between requests through named requests, so it works whichever skills the LLM picks.
+  Its optional extras show both agent features falling back.
 - **Checks:** `uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest`.
   Tests never call a real LLM, and API keys are stripped from their environment.
 - **Live tests:** `uv run pytest -m live -s` calls OpenRouter (needs `OPENROUTER_API_KEY`, skipped

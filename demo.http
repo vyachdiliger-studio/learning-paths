@@ -1,21 +1,20 @@
 ### Learning Paths: the demo story, top to bottom.
 #
-# Works with the VS Code "REST Client" extension and the JetBrains HTTP client.
-# Before recording:
-#   1. Delete learning_paths.db so the new user gets id 1.
-#   2. Set OPENROUTER_API_KEY in the shell, then: uv run learning-paths
-# The LLM may pick slightly different skills between runs; the ids below match the usual mapping.
+# For the VS Code "REST Client" extension: ids flow between requests through named requests
+# (# @name), so nothing depends on which skills the LLM picks. Send the requests in order.
+# Before recording: set OPENROUTER_API_KEY in the shell, then: uv run learning-paths
 
 @base = http://127.0.0.1:8000
-@user = 1
+@user = {{createUser.response.body.id}}
 
 ### 1. Skill profile: create a user
+# @name createUser
 POST {{base}}/users
 Content-Type: application/json
 
 {"name": "Ada"}
 
-### 2. Skill profile: add skills with level (1-5) and years of experience
+### 2. Skill profile: add skills with level (1-5) and years of experience (Python)
 PUT {{base}}/users/{{user}}/skills/75
 Content-Type: application/json
 
@@ -41,80 +40,69 @@ Content-Type: application/json
 {"kind": "project", "text": "Build a RAG chatbot over our internal docs and deploy it on AWS"}
 
 ### 4. Gap analysis: what the goal needs that the profile lacks or holds below level
-# Python shows as "below_level" (3 of 4); the rest as "missing".
+# Python shows as "below_level" if the goal asks for more than level 3; the rest as "missing".
 GET {{base}}/users/{{user}}/gap
 
 ### 5. Learning path: parents before children, most important first
 GET {{base}}/users/{{user}}/path
 
-### 6. Gap editing: remove "OpenAI API" from the goal
-# The response holds the new gap and the path diff: "removed": [OpenAI API].
-DELETE {{base}}/users/{{user}}/gap/skills/558
-
-### 7. The path after the edit
-GET {{base}}/users/{{user}}/path
-
-### 8. Progress: what comes next?
-GET {{base}}/users/{{user}}/path/next
-
-### 9. Complete the first step (RAG); the response says what is next
-POST {{base}}/users/{{user}}/path/steps/1319/complete
-
-### 10. Complete the next one (Python); the profile level rises to the step's target
-POST {{base}}/users/{{user}}/path/steps/75/complete
-
-### 11. What comes next now?
-GET {{base}}/users/{{user}}/path/next
-
-### 12. The path: completed steps lead, "done" and "total" show progress
-GET {{base}}/users/{{user}}/path
-
-
-### 13. Agent feature: step check. The LLM asks a practical question about the next step (LangChain)
-# Point out: "source": "llm" and the check_id (1 on a fresh database).
-POST {{base}}/users/{{user}}/path/steps/612/check
-
-### 14. A weak answer: "not_yet", the feedback says what is missing, the step stays open
-POST {{base}}/users/{{user}}/path/steps/612/check/1/answer
-Content-Type: application/json
-
-{"answer": "I would use LangChain to connect the model to the documents."}
-
-### 15. A good answer: "pass", the step completes ("completed_via": "check") and the response says what is next
-# The question is generated, so it varies a little; this answer fits the usual RAG-pipeline question.
-POST {{base}}/users/{{user}}/path/steps/612/check/1/answer
-Content-Type: application/json
-
-{"answer": "I'd load the docs with a document loader, split them with RecursiveCharacterTextSplitter (about 1000 characters with some overlap), embed the chunks and store them in a vector store such as Chroma or FAISS, and expose it as a retriever with k around 4. Then I'd compose the chain with LCEL: the retriever fills the context of a ChatPromptTemplate that tells the model to answer only from that context, piped into the chat model and a StrOutputParser, returning the source documents too. I'd test it on a set of real questions and tune chunk size and k."}
-
-### 16. The path: LangChain is done through the check
-GET {{base}}/users/{{user}}/path
-
-
-### --- Optional extras ---
-
-### A. Prerequisites: add Next.js to the gap
-# JavaScript and Node.js join the path as level-2 prerequisites, before Next.js.
+### 6. Gap editing: add Next.js to the goal
+# The path diff adds JavaScript and Node.js as level-2 prerequisites, plus Next.js itself.
 POST {{base}}/users/{{user}}/gap/skills
 Content-Type: application/json
 
 {"skill_id": 113, "required_level": 3}
 
-### B. LLM failure: restart the server with LP_LLM_TIMEOUT_S=0.01, then set the goal again
-# Still a 200: "source": "fallback", "reason": "llm_timeout", answered from a template.
-# The diff keeps the completed steps ("kept_done") and your Next.js stays in the goal.
+### 7. The path after the edit: JavaScript and Node.js come before Next.js
+GET {{base}}/users/{{user}}/path
+
+### 8. Progress: what comes next?
+# @name next
+GET {{base}}/users/{{user}}/path/next
+
+### 9. Agent feature: step check. The LLM asks a practical question about the next step
+# Point out: "source": "llm" and the question.
+# @name check
+POST {{base}}/users/{{user}}/path/steps/{{next.response.body.skill.id}}/check
+
+### 10. A weak answer: "not_yet", the feedback says what is missing, the step stays open
+POST {{base}}/users/{{user}}/path/steps/{{next.response.body.skill.id}}/check/{{check.response.body.check_id}}/answer
+Content-Type: application/json
+
+{"answer": "I've heard of it and would look it up when I need it."}
+
+### 11. A good answer: "pass", the step completes ("completed_via": "check"), the response says what is next
+# Pause the recording, write a real answer to the generated question in place of the placeholder,
+# then resume and send it.
+POST {{base}}/users/{{user}}/path/steps/{{next.response.body.skill.id}}/check/{{check.response.body.check_id}}/answer
+Content-Type: application/json
+
+{"answer": "REPLACE WITH A REAL ANSWER TO THE QUESTION FROM STEP 9"}
+
+### 12. The path: the checked step is done, "done" and "total" show progress
+GET {{base}}/users/{{user}}/path
+
+
+### --- Optional extras: the LLM failing ---
+# Restart the server with LP_LLM_TIMEOUT_S=0.01 (same database), then send these.
+
+### A. Goal mapping falls back: still a 200, "source": "fallback", "reason": "llm_timeout"
+# The answer comes from a template; completed steps are kept ("kept_done") and Next.js stays in the goal.
 PUT {{base}}/users/{{user}}/goal
 Content-Type: application/json
 
 {"kind": "project", "text": "Build a RAG chatbot over our internal docs and deploy it on AWS"}
 
-### C. LLM failure during a step check (still with LP_LLM_TIMEOUT_S=0.01)
-# The question falls back to a generic one: "source": "fallback", "reason": "llm_timeout".
-POST {{base}}/users/{{user}}/path/steps/1574/check
+### B. What comes next now?
+# @name nextNow
+GET {{base}}/users/{{user}}/path/next
 
-### D. Answer it: no verdict is guessed; the message says to complete the step manually
-# Use the check_id from C (2 if you followed the story).
-POST {{base}}/users/{{user}}/path/steps/1574/check/2/answer
+### C. The step check falls back to a generic question: "source": "fallback", "reason": "llm_timeout"
+# @name fallbackCheck
+POST {{base}}/users/{{user}}/path/steps/{{nextNow.response.body.skill.id}}/check
+
+### D. Grading falls back too: no verdict is guessed, and the message says to complete the step manually
+POST {{base}}/users/{{user}}/path/steps/{{nextNow.response.body.skill.id}}/check/{{fallbackCheck.response.body.check_id}}/answer
 Content-Type: application/json
 
 {"answer": "I built an internal Q&A bot with retrieval over our wiki."}
